@@ -72,7 +72,28 @@
              (cons (quot n p) (step (rem n p) (quot p b))))))
         n top)))))
 
+(defn- ratio-parts
+  "Numerator and denominator of x as an exact
+  rational in lowest terms."
+  [x]
+  (let [r (rationalize x)]
+    (if (ratio? r)
+      [(numerator r) (denominator r)]
+      [r 1])))
+
+(defn- fraction-digits
+  "Lazy digits of r/d in base b by long division,
+  ending when the remainder reaches zero."
+  [r d b]
+  (lazy-seq
+   (when (pos? r)
+     (let [x (*' r b)]
+       (cons (quot x d) (fraction-digits (rem x d) d b))))))
+
 (defn expand
   [x b]
-  [(integer-digits x b) () ()])
+  (let [[n d] (ratio-parts x)]
+    [(integer-digits (quot n d) b)
+     (fraction-digits (rem n d) d b)
+     ()]))
 
