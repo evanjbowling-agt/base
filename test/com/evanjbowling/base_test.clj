@@ -30,7 +30,10 @@
 (deftest test-to-base-terminating
   (are [x base expected] (= expected (expansion x base))
     5/4      2  [[1] [0 1] []]
+    1.25M    4  [[1] [1] []]
+    1.25M    8  [[1] [2] []]
     1.25M    10 [[1] [2 5] []]
+    1.25M    12 [[1] [3] []]
     1/8      4  [[0] [0 2] []]
     25.5M    16 [[1 9] [8] []]
     1.23456M 5  [[1] [1 0 4 1 3] []]
@@ -145,17 +148,6 @@
   (testing "base must be an integer >= 2"
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"base must be an integer >= 2"
                           (b/from-base [[1] [] []] 1)))))
-
-(deftest test-to-base-seq-hand-verified
-  (are [d base expected]
-       (= expected (b/to-base-seq d base))
-
-    1.25M 2  [[1] [0 1]]
-    1.25M 4  [[1] [1]]
-    1.25M 8  [[1] [2]]
-    1.25M 10 [[1] [2 5]]
-    1.25M 12 [[1] [3]]
-    1.25M 16 [[1] [4]]))
 
 ;;
 ;; properties

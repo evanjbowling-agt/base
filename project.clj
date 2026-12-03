@@ -5,8 +5,7 @@
   :plugins      [[lein-cljfmt    "0.6.4"]
                  [lein-cloverage "1.0.13"]
                  [lein-codox     "0.10.6"]]
-  :dependencies [[org.clojure/clojure            "1.8.0"]
-                 [org.clojure/math.numeric-tower "0.0.4"]]
+  :dependencies [[org.clojure/clojure "1.8.0"]]
   :aliases {"lint" ["cljfmt"]}
   :target-path "target/%s"
   :codox {:output-path "doc"}
