@@ -73,6 +73,21 @@
       12 2500 [2 9 9 3 10 0 4 10 7 4]
       16 625  [3 12 0 12 1 15 12 8 15 3])))
 
+(deftest test-to-base-digit-types
+  (testing "digits are longs when the base fits in a long"
+    (are [x base] (every? #(instance? Long %) (apply concat (expansion x base)))
+      22/7                  10
+      1/224                 12
+      1.23456M              16
+      (*' 3 Long/MAX_VALUE) 10))
+  (testing "digits are BigInts when the base exceeds Long/MAX_VALUE"
+    (let [base (*' 2 (inc' Long/MAX_VALUE))]
+      (is (= [[255] [] []] (expansion 255 base)))
+      (is (= [[1 5] [] []] (expansion (+' base 5) base)))
+      (is (= [[0] [] [(quot (dec' base) 3)]] (expansion 1/3 base)))
+      (is (every? #(instance? clojure.lang.BigInt %)
+                  (mapcat #(apply concat (expansion % base)) [255 1/3]))))))
+
 (deftest test-to-base-input-types
   (testing "x may be an integer, ratio, decimal or float"
     (are [x] (= [[1] [4] []] (expansion x 16))

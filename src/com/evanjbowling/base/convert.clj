@@ -127,8 +127,10 @@
         [mu d2] (split-denominator d b)
         ;; after mu digits the remainder a*b^mu mod d is a
         ;; multiple of d/d2, leaving the purely periodic s/d2
-        r (mod (*' a (.modPow (biginteger b) (biginteger mu) (biginteger d))) d)]
-    [(integer-digits (quot n d) b)
-     (take mu (fraction-digits a d b))
-     (repetend-digits (quot r (quot d d2)) d2 b)]))
+        r (mod (*' a (.modPow (biginteger b) (biginteger mu) (biginteger d))) d)
+        digit (if (<= b Long/MAX_VALUE) long bigint)]
+    (mapv #(map digit %)
+          [(integer-digits (quot n d) b)
+           (take mu (fraction-digits a d b))
+           (repetend-digits (quot r (quot d d2)) d2 b)])))
 
