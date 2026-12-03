@@ -10,3 +10,9 @@
   sequence."
   [d base]
   (c/rational-to-base d base))
+
+(defn to-base
+  "Expand x in base as [integer prefix repetend]:
+  lazy seqs of big-endian digits."
+  [x base]
+  (c/expand x base))

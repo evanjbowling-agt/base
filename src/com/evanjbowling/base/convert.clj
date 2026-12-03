@@ -56,3 +56,23 @@
     [(int-seq (quot n d) b)
      (fraction-seq (/ (rem n d) d) b)]))
 
+(defn integer-digits
+  "Lazy big-endian digits of integer n >= 0 in
+  base b; (0) when n is zero."
+  [n b]
+  (lazy-seq
+   (if (zero? n)
+     '(0)
+     (let [top (->> (iterate #(*' % b) 1)
+                    (take-while #(<= % n))
+                    last)]
+       ((fn step [n p]
+          (lazy-seq
+           (when (pos? p)
+             (cons (quot n p) (step (rem n p) (quot p b))))))
+        n top)))))
+
+(defn expand
+  [x b]
+  [(integer-digits x b) () ()])
+
