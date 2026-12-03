@@ -88,6 +88,19 @@
       (is (every? #(instance? clojure.lang.BigInt %)
                   (mapcat #(apply concat (expansion % base)) [255 1/3]))))))
 
+(deftest test-to-base-is-lazy
+  (testing "parts are unrealized lazy seqs"
+    (are [x] (every? #(and (instance? clojure.lang.LazySeq %) (not (realized? %)))
+                     (b/to-base x 10))
+      0 1/4 1/6 22/7))
+  (testing "a repetend is consumed incrementally"
+    ;; p = 2q + 1 with q prime, so the period of 1/p is q or 2q:
+    ;; about 5*10^29 digits, far too many to realize
+    (let [p 1000000000000000000000000001783N
+          head (future (doall (take 40 (nth (b/to-base (/ 1 p) 10) 2))))]
+      (is (= (concat (repeat 30 0) (repeat 10 9))
+             (deref head 5000 ::timed-out))))))
+
 (deftest test-to-base-validation
   (testing "x must be non-negative"
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"x must be non-negative"
