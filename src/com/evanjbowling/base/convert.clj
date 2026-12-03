@@ -1,8 +1,6 @@
 (ns com.evanjbowling.base.convert
   (:require
-   [clojure.math.numeric-tower   :as math]
-   [clojure.string               :as string]
-   [com.evanjbowling.base.format :as fmt]))
+   [clojure.math.numeric-tower   :as math]))
 
 (defn ^:private nd
   "Returns sequence of two values: numerator n
@@ -57,22 +55,4 @@
   (let [[n d] (nd r)]
     [(int-seq (quot n d) b)
      (fraction-seq (/ (rem n d) d) b)]))
-
-(defn position-str
-  [d base opts]
-  (let [ms (or (:com.evanjbowling.base/max-scale opts) 10)
-        rs (or (:com.evanjbowling.base/radix-separator opts) \.)
-        bi (or (:com.evanjbowling.base/base-indicator opts)
-               :suffix)
-        mapval (->> (or (:com.evanjbowling.base/digit-mapping opts)
-                        (fmt/digit-mapping base))
-                    (partial nth))
-        [i f] (rational-to-base d base)]
-    (->> [(map mapval i)
-          [rs]
-          (map mapval (take ms f))
-          (when (= :suffix bi) [(fmt/sub base)])]
-         (remove nil?)
-         (apply concat)
-         (string/join ""))))
 
