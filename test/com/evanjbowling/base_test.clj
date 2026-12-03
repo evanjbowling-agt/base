@@ -1,7 +1,10 @@
 (ns com.evanjbowling.base-test
   (:require
-   [clojure.test          :refer [deftest testing is are use-fixtures]]
-   [com.evanjbowling.base :as b]))
+   [clojure.test                    :refer [deftest testing is are use-fixtures]]
+   [clojure.test.check.clojure-test :refer [defspec]]
+   [clojure.test.check.generators   :as gen]
+   [clojure.test.check.properties   :as prop]
+   [com.evanjbowling.base           :as b]))
 
 ;; keep failure reports short when they include long digit seqs
 (use-fixtures :each (fn [f] (binding [*print-length* 64] (f))))
@@ -46,6 +49,17 @@
     25.2M 12   [[2 1] [] [2 4 9 7]]
     25.2M 16   [[1 9] [] [3]]))
 
+(deftest test-to-base-mixed
+  (are [x base expected] (= expected (expansion x base))
+    1/6   10 [[0] [1] [6]]
+    1/12  10 [[0] [0 8] [3]]
+    7/12  10 [[0] [5 8] [3]]
+    1/28  10 [[0] [0 3] [5 7 1 4 2 8]]
+    22/15 10 [[1] [4] [6]]
+    1/6   2  [[0] [0] [0 1]]
+    1/6   4  [[0] [0] [2]]
+    1/224 12 [[0] [0 0 7] [8 6 10 3 5 1]]))
+
 (deftest test-to-base-period-is-multiplicative-order
   (testing "1.23456 = 1 + 733/5^5, so in bases coprime to 5
   the repetend length is the order of the base mod 3125"
@@ -79,3 +93,49 @@
     1.25M 10 [[1] [2 5]]
     1.25M 12 [[1] [3]]
     1.25M 16 [[1] [4]]))
+
+;;
+;; properties
+;;
+
+(defn- integer-oracle
+  "Digits of integer q >= 0 by repeated division."
+  [q base]
+  (loop [q q, ds ()]
+    (if (< q base)
+      (vec (cons q ds))
+      (recur (quot q base) (cons (rem q base) ds)))))
+
+(defn- long-division-oracle
+  "Brute-force expansion of x >= 0: long division that
+  records each remainder and splits the digits where a
+  remainder first repeats."
+  [x base]
+  (let [r (rationalize x)
+        [n d] (if (ratio? r) [(numerator r) (denominator r)] [r 1])]
+    (loop [r (rem n d), seen {}, ds []]
+      (cond
+        (zero? r)          [(integer-oracle (quot n d) base) ds []]
+        (contains? seen r) [(integer-oracle (quot n d) base)
+                            (subvec ds 0 (seen r))
+                            (subvec ds (seen r))]
+        :else              (let [y (*' r base)]
+                             (recur (rem y d)
+                                    (assoc seen r (count ds))
+                                    (conj ds (quot y d))))))))
+
+(def ^:private gen-ratio
+  "Non-negative rationals with denominators up to 5000."
+  (gen/let [n (gen/choose 0 1000000)
+            d (gen/choose 1 5000)]
+    (/ n d)))
+
+(def ^:private gen-base
+  "Small bases, large bases and bases beyond Long/MAX_VALUE."
+  (gen/frequency [[6 (gen/choose 2 64)]
+                  [3 (gen/choose 65 1000000)]
+                  [1 (gen/fmap #(+' Long/MAX_VALUE %) (gen/choose 1 1000))]]))
+
+(defspec test-to-base-matches-oracle 300
+  (prop/for-all [x gen-ratio, base gen-base]
+                (= (long-division-oracle x base) (expansion x base))))

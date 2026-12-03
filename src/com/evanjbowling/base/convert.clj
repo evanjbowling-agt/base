@@ -107,11 +107,28 @@
                      (when-not (== r' s) (step r'))))))]
     (if (zero? s) () (step s))))
 
+(defn split-denominator
+  "[mu d2] for denominator d in base b, where d = d1*d2,
+  every prime factor of d1 divides b and gcd(d2, b) = 1.
+  mu, the least k with d1 | b^k, is the prefix length.
+  Dividing out gcd(m, b) until m shares nothing with b
+  takes mu steps and leaves d2; no factoring needed."
+  [d b]
+  (loop [m d, mu 0]
+    (let [g (gcd m b)]
+      (if (== 1 g)
+        [mu m]
+        (recur (quot m g) (inc mu))))))
+
 (defn expand
   [x b]
   (let [[n d] (ratio-parts x)
-        a (rem n d)]
-    (if (== 1 (gcd d b))
-      [(integer-digits (quot n d) b) () (repetend-digits a d b)]
-      [(integer-digits (quot n d) b) (fraction-digits a d b) ()])))
+        a (rem n d)
+        [mu d2] (split-denominator d b)
+        ;; after mu digits the remainder a*b^mu mod d is a
+        ;; multiple of d/d2, leaving the purely periodic s/d2
+        r (mod (*' a (.modPow (biginteger b) (biginteger mu) (biginteger d))) d)]
+    [(integer-digits (quot n d) b)
+     (take mu (fraction-digits a d b))
+     (repetend-digits (quot r (quot d d2)) d2 b)]))
 

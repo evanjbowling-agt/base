@@ -15,4 +15,5 @@
   :profiles 
     {:uberjar {}
      :dev 
-       {:dependencies [[org.clojure/tools.namespace "0.2.11"]]}})
+       {:dependencies [[org.clojure/test.check      "1.1.1"]
+                       [org.clojure/tools.namespace "0.2.11"]]}})
