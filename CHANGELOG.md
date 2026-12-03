@@ -3,9 +3,17 @@ All notable changes to this project will be documented in this file. This change
 
 ## [Upcoming] ;; 1.0.0
 ### Changed
-- Changed `to-base` to return a sequence instead of a formatted string. The sequence returned is `[[integer values] [prefix values] [repetend values]]`. Sequences can be computed for a much larger range of input values and bases whereas formatted strings require a value-to-character mapping.
+- Changed `to-base` to return a sequence instead of a formatted string. The sequence returned is `[integer prefix repetend]`, a vector of three lazy seqs of big-endian digits. Sequences can be computed for a much larger range of input values and bases whereas formatted strings require a value-to-character mapping.
+- Repeating expansions are detected exactly: the prefix length comes from gcds with the base, and the repetend ends when long division's remainder returns to its start, so even astronomically long repetends can be consumed lazily.
+- Digit generation costs a constant number of bigint operations per digit for any base, including bases beyond `Long/MAX_VALUE` (previously O(base) per integer digit).
+- `to-base` throws `ex-info` for negative `x` and for a base that is not an integer >= 2.
+### Added
+- `from-base`, the exact inverse of `to-base`.
 ### Removed
 - Removed `hex-to-base64url`, `uuid-to-base64url` and other convenience functions.
+- Removed `to-base-seq`; `to-base` returns the sequence form.
+- Removed string formatting and its options map.
+- Removed the `org.clojure/math.numeric-tower` dependency.
 
 ## [Unreleased] ;; 0.1.2
 ### Fixed

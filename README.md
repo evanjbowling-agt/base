@@ -10,11 +10,11 @@ A tiny Clojure library for converting decimals to different base representations
 
 ```bash
 clj -Sdeps '{:deps {com.evanjbowling/base {:mvn/version "0.1.0"}}}' \
-    -e "(require '[com.evanjbowling.base :as b])(b/to-base 1234567.8901M 13)"
+    -e "(require '[com.evanjbowling.base :as b])(prn (b/to-base 22/7 10))"
 ```
 Output:
 ```bash
-"342C19.B7571B8C9B₁₃"
+[(3) () (1 4 2 8 5 7)]
 ```
 
 ## Install
@@ -39,45 +39,47 @@ Review the [Docs](https://evanjbowling.github.io/base/doc/).
 (require '[com.evanjbowling.base :as b])
 ```
 
-There are two main functions:
-
-* `to-base` - returns a string representation
-* `to-base-seq` - returns a sequence of numeric values (For every value v, 0 <= v < base) with two parts: integer sequence and fractional sequence.
-
-The sequence version is meant to be useful for exploring the whole sequence (the fractional sequence may be infinite) or for encoding the values in another format (e.g. HTML).
-
-### String Representations
-
-The `to-base` function maps every digit value in the sequence to the relevant character for the base.
-
-Convert simple decimals:
+`to-base` expands a non-negative rational in an integer base >= 2 as `[integer prefix repetend]`, a vector of three lazy sequences of digits:
 
 ```clojure
-(b/to-base 16.25M 2)  ; "10000.01₂"
-(b/to-base 16.25M 16) ; "10.4₁₆"
+(b/to-base 22/7 10)  ; [(3) () (1 4 2 8 5 7)]  3.(142857)
+(b/to-base 1/6 10)   ; [(0) (1) (6)]           0.1(6)
+(b/to-base 1.25M 2)  ; [(1) (0 1) ()]          1.01
+(b/to-base 255 16)   ; [(15 15) () ()]         FF
+(b/to-base 1/7 1000) ; [(0) () (142 857)]
 ```
 
-Convert larger decimals:
+* Digits are big-endian longs in `[0, base)`, or BigInts when the base exceeds `Long/MAX_VALUE`.
+* The integer part of 0 is `(0)` and a terminating expansion has an empty repetend, so `(concat prefix (cycle repetend))` is the whole fraction.
+* The expansion is canonical: the prefix and repetend are as short as possible, and the repetend is never all `base - 1`.
+* Floats go through `rationalize`, so `0.1` is `1/10`. Negative numbers throw; expand the absolute value and handle the sign yourself.
+
+A repetend can be very long (`1/p` may repeat every `p - 1` digits), so take what you need:
 
 ```clojure
-(b/to-base 134983783748.98374983798374M 64) ; "B9tqRVE.-9cHhZXg1G₆₄"
-(b/to-base 8561238652.018972M 37)           ; "3CH1F0G.0PZaLKFZT7₃₇"
+(count (nth (b/to-base 1/97 10) 2))        ; 96
+(take 8 (nth (b/to-base 1/1000003 10) 2)) ; (0 0 0 0 0 0 9 9)
 ```
 
-Custom digit mapping:
+`from-base` is the exact inverse, and accepts non-canonical digits:
 
 ```clojure
-(b/to-base 16.25M 2 {:b/digit-mapping "XO"}) ; "OXXXX.XO₂"
+(b/from-base [[0] [1] [6]] 10)       ; 1/6
+(b/from-base (b/to-base 22/7 10) 10) ; 22/7
+(b/from-base [[0] [] [9]] 10)        ; 1
 ```
+
+### How it works
+
+Write `x = q + a/d` in lowest terms and split `d = d1 * d2`, where every prime factor of `d1` divides the base `b` and `gcd(d2, b) = 1`.
+
+* The prefix length μ is the least `k` with `d1 | b^k`. Repeatedly dividing `gcd(m, b)` out of `d` takes exactly μ steps and leaves `d2`, so nothing has to be factored.
+* The repetend length λ is the multiplicative order of `b` modulo `d2`. Because `b` is a unit mod `d2`, long division's remainders cycle back to where the repetend started, so the repetend is generated lazily and ends exactly there, without cycle-detection memory.
 
 ## TODO
 
-* review convenience fns, add common name aliases
 * proper docs
-* review rational support
-  * repeating rationals not currently supported
-* document and expand options map with formatting options (add sequence format)
-* repeating fractional sequence detection
+* string rendering on top of `to-base`, with the common alphabets in `format.clj`
 * branch with spec usage
 
 ## Dedicate
