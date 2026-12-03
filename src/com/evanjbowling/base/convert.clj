@@ -90,10 +90,28 @@
      (let [x (*' r b)]
        (cons (quot x d) (fraction-digits (rem x d) d b))))))
 
+(defn- gcd
+  [a b]
+  (.gcd (biginteger a) (biginteger b)))
+
+(defn- repetend-digits
+  "Lazy digits of s/m in base b, where gcd(m, b) = 1.
+  b is a unit mod m, so the remainders form a pure
+  cycle: the repetend ends when one returns to s."
+  [s m b]
+  (letfn [(step [r]
+            (lazy-seq
+             (let [x (*' r b)
+                   r' (rem x m)]
+               (cons (quot x m)
+                     (when-not (== r' s) (step r'))))))]
+    (if (zero? s) () (step s))))
+
 (defn expand
   [x b]
-  (let [[n d] (ratio-parts x)]
-    [(integer-digits (quot n d) b)
-     (fraction-digits (rem n d) d b)
-     ()]))
+  (let [[n d] (ratio-parts x)
+        a (rem n d)]
+    (if (== 1 (gcd d b))
+      [(integer-digits (quot n d) b) () (repetend-digits a d b)]
+      [(integer-digits (quot n d) b) (fraction-digits a d b) ()])))
 

@@ -1,10 +1,23 @@
 (ns com.evanjbowling.base-test
   (:require
-   [clojure.test          :refer [deftest testing is are]]
+   [clojure.test          :refer [deftest testing is are use-fixtures]]
    [com.evanjbowling.base :as b]))
 
+;; keep failure reports short when they include long digit seqs
+(use-fixtures :each (fn [f] (binding [*print-length* 64] (f))))
+
+(def ^:private digit-limit 10000)
+
+(defn- expansion
+  "(b/to-base x base) with each part realized as a vector
+  of at most digit-limit digits. On Clojure 1.8 comparing
+  a vector to a lazy seq realizes the whole seq, so a
+  runaway part would otherwise exhaust the heap."
+  [x base]
+  (mapv #(vec (take digit-limit %)) (b/to-base x base)))
+
 (deftest test-to-base-integers
-  (are [x base expected] (= expected (b/to-base x base))
+  (are [x base expected] (= expected (expansion x base))
     0       10 [[0] [] []]
     7       2  [[1 1 1] [] []]
     255     16 [[15 15] [] []]
@@ -12,7 +25,7 @@
     1048576 2  [(cons 1 (repeat 20 0)) [] []]))
 
 (deftest test-to-base-terminating
-  (are [x base expected] (= expected (b/to-base x base))
+  (are [x base expected] (= expected (expansion x base))
     5/4      2  [[1] [0 1] []]
     1.25M    10 [[1] [2 5] []]
     1/8      4  [[0] [0 2] []]
@@ -20,14 +33,40 @@
     1.23456M 5  [[1] [1 0 4 1 3] []]
     1.23456M 10 [[1] [2 3 4 5 6] []]))
 
+(deftest test-to-base-repeating
+  (are [x base expected] (= expected (expansion x base))
+    1/3   10   [[0] [] [3]]
+    1/3   2    [[0] [] [0 1]]
+    22/7  10   [[3] [] [1 4 2 8 5 7]]
+    1/7   1000 [[0] [] [142 857]]
+    1.25M 3    [[1] [] [0 2]]
+    25.2M 2    [[1 1 0 0 1] [] [0 0 1 1]]
+    25.2M 4    [[1 2 1] [] [0 3]]
+    25.2M 8    [[3 1] [] [1 4 6 3]]
+    25.2M 12   [[2 1] [] [2 4 9 7]]
+    25.2M 16   [[1 9] [] [3]]))
+
+(deftest test-to-base-period-is-multiplicative-order
+  (testing "1.23456 = 1 + 733/5^5, so in bases coprime to 5
+  the repetend length is the order of the base mod 3125"
+    (are [base period first-ten]
+         (let [[i p r] (expansion 1.23456M base)]
+           (= [[1] [] period first-ten]
+              [i p (count r) (take 10 r)]))
+      2  2500 [0 0 1 1 1 1 0 0 0 0]
+      4  1250 [0 3 3 0 0 0 3 0 0 1]
+      8  2500 [1 7 0 0 6 0 3 7 6 2]
+      12 2500 [2 9 9 3 10 0 4 10 7 4]
+      16 625  [3 12 0 12 1 15 12 8 15 3])))
+
 (deftest test-to-base-input-types
   (testing "x may be an integer, ratio, decimal or float"
-    (are [x] (= [[1] [4] []] (b/to-base x 16))
+    (are [x] (= [[1] [4] []] (expansion x 16))
       5/4 1.25M 1.25 (float 1.25))
-    (are [x] (= [[1 2] [] []] (b/to-base x 10))
+    (are [x] (= [[1 2] [] []] (expansion x 10))
       12 (int 12) (short 12) (byte 12) 12N (biginteger 12) 12.0M 12.0))
   (testing "base may be any integer type"
-    (are [base] (= [[1] [4] []] (b/to-base 5/4 base))
+    (are [base] (= [[1] [4] []] (expansion 5/4 base))
       16 (int 16) 16N (biginteger 16))))
 
 (deftest test-to-base-seq-hand-verified
