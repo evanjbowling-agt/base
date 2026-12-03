@@ -206,3 +206,35 @@
 (defspec test-from-base-inverts-to-base 300
   (prop/for-all [x gen-ratio, base gen-base]
                 (= x (b/from-base (expansion x base) base))))
+
+(defn- canonical?
+  "Whether [i p r] is a canonical expansion in base: digits
+  in range, no leading zeros, a repetend that is neither (0)
+  nor (base - 1), and a minimal prefix and repetend."
+  [[i p r] base]
+  (let [lambda (count r)]
+    (and (every? #(< -1 % base) (concat i p r))
+         (or (= [0] i) (pos? (first i)))
+         (not= [0] r)
+         (not= [(dec' base)] r)
+         (or (empty? p) (empty? r) (not= (last p) (last r)))
+         (not-any? #(= r (take lambda (cycle (take % r))))
+                   (filter #(zero? (rem lambda %)) (range 1 lambda))))))
+
+(defspec test-to-base-is-canonical 300
+  (prop/for-all [x gen-ratio, base gen-base]
+                (canonical? (expansion x base) base)))
+
+(defn- gcd [a b] (if (zero? b) a (recur b (rem a b))))
+
+(defspec test-to-base-power-of-base-law 300
+  ;; in base b^j the prefix shrinks to ceil(mu/j) digits and the
+  ;; repetend to lambda/gcd(lambda, j): the order of b^j mod d2
+  (prop/for-all [x gen-ratio, base (gen/choose 2 64), j (gen/choose 1 4)]
+                (let [[_ p r] (expansion x base)
+                      [_ p' r'] (expansion x (reduce *' (repeat j base)))
+                      mu (count p)
+                      lambda (count r)]
+                  (= [(quot (+ mu j -1) j)
+                      (if (zero? lambda) 0 (quot lambda (gcd lambda j)))]
+                     [(count p') (count r')]))))
