@@ -88,6 +88,21 @@
       (is (every? #(instance? clojure.lang.BigInt %)
                   (mapcat #(apply concat (expansion % base)) [255 1/3]))))))
 
+(deftest test-to-base-validation
+  (testing "x must be non-negative"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"x must be non-negative"
+                          (b/to-base -22/7 10)))
+    (is (= {:x -1/4}
+           (try (b/to-base -1/4 10)
+                (catch clojure.lang.ExceptionInfo e (ex-data e))))))
+  (testing "base must be an integer >= 2"
+    (are [base] (thrown-with-msg? clojure.lang.ExceptionInfo #"base must be an integer >= 2"
+                                  (b/to-base 1 base))
+      1 0 -10 16M 2.5 nil)
+    (is (= {:base 16M}
+           (try (b/to-base 1 16M)
+                (catch clojure.lang.ExceptionInfo e (ex-data e)))))))
+
 (deftest test-to-base-input-types
   (testing "x may be an integer, ratio, decimal or float"
     (are [x] (= [[1] [4] []] (expansion x 16))

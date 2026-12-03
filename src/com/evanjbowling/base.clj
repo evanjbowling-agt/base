@@ -11,8 +11,16 @@
   [d base]
   (c/rational-to-base d base))
 
+(defn- check-base
+  [base]
+  (when-not (and (integer? base) (<= 2 base))
+    (throw (ex-info "base must be an integer >= 2" {:base base}))))
+
 (defn to-base
   "Expand x in base as [integer prefix repetend]:
   lazy seqs of big-endian digits."
   [x base]
+  (when (neg? x)
+    (throw (ex-info "x must be non-negative" {:x x})))
+  (check-base base)
   (c/expand x base))
