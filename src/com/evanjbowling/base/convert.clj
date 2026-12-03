@@ -134,3 +134,23 @@
            (take mu (fraction-digits a d b))
            (repetend-digits (quot r (quot d d2)) d2 b)])))
 
+(defn- digits-value
+  "Integer whose big-endian digits in base b are ds."
+  [ds b]
+  (reduce #(+' (*' %1 b) %2) 0 ds))
+
+(defn- power
+  [b k]
+  (reduce *' 1 (repeat k b)))
+
+(defn collapse
+  "Exact rational with [integer prefix repetend] digits
+  in base b: I + (P + R/(b^lambda - 1))/b^mu."
+  [[i p r] b]
+  (let [repetend (if (seq r)
+                   (/ (digits-value r b) (dec' (power b (count r))))
+                   0)]
+    (+' (digits-value i b)
+        (/ (+' (digits-value p b) repetend)
+           (power b (count p))))))
+

@@ -126,6 +126,26 @@
     (are [base] (= [[1] [4] []] (expansion 5/4 base))
       16 (int 16) 16N (biginteger 16))))
 
+(deftest test-from-base
+  (are [digits base expected] (= expected (b/from-base digits base))
+    [[0] [] []]                  10   0
+    [[1 5] [] []]                16   21
+    [[1] [0 1] []]               2    5/4
+    [[0] [1] [6]]                10   1/6
+    [[3] [] [1 4 2 8 5 7]]       10   22/7
+    [[0] [] [142 857]]           1000 1/7
+    [[0] [0 0 7] [8 6 10 3 5 1]] 12   1/224)
+  (testing "non-canonical digits still denote their value"
+    (are [digits base expected] (= expected (b/from-base digits base))
+      [[] [] []]      10 0
+      [[0 0 1] [] []] 10 1
+      [[0] [] [9]]    10 1
+      [[0] [1 6] [6]] 10 1/6
+      [[0] [] [3 3]]  10 1/3))
+  (testing "base must be an integer >= 2"
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"base must be an integer >= 2"
+                          (b/from-base [[1] [] []] 1)))))
+
 (deftest test-to-base-seq-hand-verified
   (are [d base expected]
        (= expected (b/to-base-seq d base))
@@ -182,3 +202,7 @@
 (defspec test-to-base-matches-oracle 300
   (prop/for-all [x gen-ratio, base gen-base]
                 (= (long-division-oracle x base) (expansion x base))))
+
+(defspec test-from-base-inverts-to-base 300
+  (prop/for-all [x gen-ratio, base gen-base]
+                (= x (b/from-base (expansion x base) base))))

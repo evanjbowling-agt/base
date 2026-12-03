@@ -24,3 +24,10 @@
     (throw (ex-info "x must be non-negative" {:x x})))
   (check-base base)
   (c/expand x base))
+
+(defn from-base
+  "Exact rational with [integer prefix repetend] digits
+  in base; the inverse of to-base."
+  [digits base]
+  (check-base base)
+  (c/collapse digits base))
