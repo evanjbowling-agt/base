@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lazy Expansion Primer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  /* Layout: one 44rem reading column on cool paper; example cards and tables widen to 60rem.
+     Color is meaning: text color = integer part, amber = prefix (the tail), teal = repetend (the loop). */
+  --bg: #F2F5F4;
+  --surface: #FFFFFF;
+  --sunk: #E7EEEC;
+  --fg: #16211F;
+  --muted: #586A66;
+  --rule: #D2DCD9;
+  --int: #2F3E3B;
+  --int-tint: #E1E8E6;
+  --pre: #9A4F06;
+  --pre-tint: #FBE9D1;
+  --rep: #08695F;
+  --rep-tint: #D2EDE8;
+  --font-display: "Literata", "Iowan Old Style", Georgia, serif;
+  --font-body: "Lexend", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1413; --surface: #151E1C; --sunk: #1B2624; --fg: #E2EBE8; --muted: #94A7A2; --rule: #2A3734;
+    --int: #CAD5D2; --int-tint: #23312E; --pre: #F0A45A; --pre-tint: #3A2914; --rep: #4CCDBD; --rep-tint: #0F332F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1413; --surface: #151E1C; --sunk: #1B2624; --fg: #E2EBE8; --muted: #94A7A2; --rule: #2A3734;
+  --int: #CAD5D2; --int-tint: #23312E; --pre: #F0A45A; --pre-tint: #3A2914; --rep: #4CCDBD; --rep-tint: #0F332F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.62;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 60rem; margin-inline: auto; padding-block: 3.5rem 5rem; display: grid; gap: 4.5rem; }
+section, header, footer { display: grid; gap: 1.25rem; min-width: 0; }
+.col { width: 100%; max-width: 44rem; margin-inline: auto; display: grid; gap: 1rem; min-width: 0; }
+.col > .eyebrow { margin-bottom: -0.55rem; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.1rem, 5.4vw, 3.3rem); line-height: 1.08; font-weight: 650; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 1.95rem); line-height: 1.2; font-weight: 620; }
+h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 620; }
+p { margin: 0; }
+ul { margin: 0; }
+sup, sub { line-height: 0; }
+.eyebrow, .ba-tag, .sc-q {
+  font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--muted);
+}
+.lede { font-size: 1.15rem; }
+.note { font-size: 0.9rem; color: var(--muted); }
+code { font-family: var(--font-mono); font-size: 0.86em; }
+pre, code { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+:not(pre) > code { background: var(--sunk); padding: 0.08em 0.35em; border-radius: 5px; overflow-wrap: anywhere; }
+pre {
+  margin: 0; font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.6;
+  background: var(--sunk); border-radius: 10px; padding: 0.85rem 1rem; overflow-x: auto;
+}
+pre code { font-size: inherit; }
+.cm { color: var(--muted); }
+.c-int { color: var(--int); }
+.c-pre { color: var(--pre); }
+.c-rep { color: var(--rep); }
+.ovl { display: inline-block; border-top: 0.09em solid currentColor; padding-top: 0.05em; line-height: 1.15; }
+a { color: var(--rep); text-underline-offset: 0.18em; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--rep); outline-offset: 2px; }
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* hero */
+.hero { gap: 1.75rem; }
+.anatomy {
+  margin-block: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 18px;
+  padding: clamp(1rem, 3vw, 1.75rem); display: grid; gap: 1.1rem;
+}
+.anatomy figcaption { color: var(--muted); font-size: 0.92rem; }
+.anat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.2rem 0.4rem; font-family: var(--font-mono); }
+.part { display: grid; justify-items: start; gap: 0.35rem; }
+.part .ds, .pt { font-size: clamp(1.8rem, 6.6vw, 3rem); line-height: 1; font-weight: 600; }
+.part .ds { padding-bottom: 0.35rem; border-bottom: 3px solid currentColor; letter-spacing: 0.02em; }
+.part .pl { font-family: var(--font-body); font-size: 0.85rem; color: var(--muted); }
+.p-int, .pt { color: var(--int); }
+.p-pre { color: var(--pre); }
+.p-rep { color: var(--rep); }
+.ghost .ds { opacity: 0.55; border-bottom-style: dashed; }
+.ghost2 .ds { opacity: 0.3; border-bottom-style: dotted; }
+.toc { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; font-size: 0.95rem; }
+.toc a { color: var(--fg); text-decoration-color: var(--rule); }
+.toc a:hover { color: var(--rep); text-decoration-color: currentColor; }
+
+/* before / after */
+.ba { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ba-card {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 14px;
+  padding: 1.1rem 1.2rem 1.25rem; display: grid; gap: 0.75rem; align-content: start; min-width: 0;
+}
+.after .ba-tag { color: var(--rep); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 40rem; font-size: 0.95rem; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--rule); }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th {
+  font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; background: var(--sunk);
+}
+tbody th { font-weight: 700; width: 10.5rem; }
+td.was { color: var(--muted); }
+.perf { min-width: 24rem; }
+.perf td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.perf tbody th { width: auto; font-weight: 400; }
+.tip { background: var(--rep-tint); border-radius: 12px; padding: 1rem 1.1rem; display: grid; gap: 0.6rem; }
+.tip pre { background: var(--surface); }
+
+/* idea */
+.formula {
+  font-family: var(--font-mono); font-size: clamp(0.92rem, 2.6vw, 1.08rem);
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
+  padding: 0.9rem 1.1rem; display: flex; flex-wrap: wrap; gap: 0.4rem 2.2rem; overflow-x: auto;
+}
+.legend, .ex-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.chip {
+  display: inline-flex; align-items: center; font-size: 0.82rem; font-weight: 700; line-height: 1.3;
+  padding: 0.22rem 0.65rem; border-radius: 999px; white-space: nowrap;
+}
+.chip-pre { background: var(--pre-tint); color: var(--pre); }
+.chip-rep { background: var(--rep-tint); color: var(--rep); }
+.chip-none { background: var(--sunk); color: var(--muted); }
+
+/* examples */
+.examples { display: grid; gap: 1.25rem; }
+.ex {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem 1.75rem; align-items: center;
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: clamp(1rem, 2.5vw, 1.5rem);
+}
+.ex-text { display: grid; gap: 0.7rem; min-width: 0; }
+.ex-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }
+.fx {
+  font-family: var(--font-mono); font-weight: 600; font-size: 0.92em;
+  padding: 0.04rem 0.4rem; border-radius: 6px; background: var(--int-tint); color: var(--int);
+}
+.fx-pre { background: var(--pre-tint); color: var(--pre); }
+.fx-rep { background: var(--rep-tint); color: var(--rep); }
+.rho { overflow-x: auto; display: grid; justify-items: center; min-width: 0; }
+.rho svg { display: block; max-width: 100%; height: auto; }
+.nd circle { stroke-width: 1.6; }
+.nd text { font-family: var(--font-mono); font-weight: 600; text-anchor: middle; }
+.nd-pre circle { fill: var(--pre-tint); stroke: var(--pre); }
+.nd-pre text { fill: var(--pre); }
+.nd-rep circle { fill: var(--rep-tint); stroke: var(--rep); }
+.nd-rep text { fill: var(--rep); }
+.nd.entry circle { stroke-width: 3; }
+.nd-end circle { fill: var(--surface); stroke: var(--muted); stroke-dasharray: 3 3; }
+.nd-end text { fill: var(--muted); }
+.e { fill: none; stroke-width: 1.7; }
+.e-pre { stroke: var(--pre); }
+.e-rep { stroke: var(--rep); }
+.e-mute { stroke: var(--muted); }
+.dg {
+  font-family: var(--font-mono); font-weight: 600; font-size: 13.5px;
+  paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round;
+}
+.dg-pre { fill: var(--pre); }
+.dg-rep { fill: var(--rep); }
+.cap {
+  font-family: var(--font-body); font-size: 11.5px; fill: var(--muted);
+  paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round;
+}
+
+/* shortcuts */
+.sc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.sc {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 16px;
+  padding: 1.25rem; display: grid; gap: 0.8rem; align-content: start; min-width: 0;
+}
+.sc-q { margin-bottom: -0.5rem; }
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.op { font-family: var(--font-mono); color: var(--muted); font-size: 0.85rem; }
+.mem { display: grid; gap: 0.75rem; }
+.mem-row { display: grid; gap: 0.35rem; }
+.mem-label { font-size: 0.85rem; color: var(--muted); }
+.cells { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cell {
+  font-family: var(--font-mono); font-size: 0.86rem; min-width: 2.1rem; text-align: center;
+  padding: 0.18rem 0.4rem; border-radius: 6px; background: var(--sunk); border: 1px solid var(--rule);
+}
+.cell.hit { border-color: var(--rep); color: var(--rep); }
+.cell.more { border-style: dashed; border-color: var(--rep); color: var(--rep); background: transparent; }
+.cell.keep { background: var(--rep-tint); border-color: var(--rep); color: var(--rep); font-weight: 600; }
+.huge {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 16px;
+  padding: 1.25rem; display: grid; gap: 0.8rem; min-width: 0;
+}
+.bignum { font-family: var(--font-mono); font-size: clamp(0.84rem, 2.6vw, 1.04rem); overflow-wrap: anywhere; color: var(--rep); }
+
+/* why */
+.split2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.sp { border-radius: 12px; padding: 0.85rem 1rem; }
+.sp-pre { background: var(--pre-tint); }
+.sp-rep { background: var(--rep-tint); }
+.sp strong { font-family: var(--font-mono); }
+.sp-pre strong { color: var(--pre); }
+.sp-rep strong { color: var(--rep); }
+.aside { background: var(--sunk); border-radius: 16px; padding: clamp(1rem, 3vw, 1.6rem); }
+.aside ul { padding-left: 1.2rem; display: grid; gap: 0.6rem; }
+.gets { padding-left: 1.2rem; display: grid; gap: 0.6rem; }
+
+/* explorer */
+.explorer {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 18px;
+  padding: clamp(1rem, 3vw, 1.6rem); display: grid; gap: 1rem; min-width: 0;
+}
+.try-controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; }
+.try-controls label { display: grid; gap: 0.3rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.try-controls input {
+  font-family: var(--font-mono); font-size: 1.05rem; padding: 0.5rem 0.7rem; border-radius: 9px;
+  border: 1px solid var(--rule); background: var(--bg); color: var(--fg); width: 13rem; max-width: 100%;
+}
+.try-controls #try-b { width: 8rem; }
+.presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.presets button {
+  font: inherit; font-size: 0.84rem; line-height: 1.3; padding: 0.32rem 0.75rem; border-radius: 999px;
+  border: 1px solid var(--rule); background: var(--bg); color: var(--fg); cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.presets button:hover { border-color: var(--rep); color: var(--rep); }
+.presets button[aria-pressed="true"] { background: var(--rep-tint); border-color: var(--rep); color: var(--rep); }
+.try-error { color: var(--pre); font-weight: 700; }
+.try-out { display: grid; gap: 0.9rem; min-width: 0; }
+.try-value { font-family: var(--font-mono); font-size: clamp(1.15rem, 4vw, 1.55rem); overflow-wrap: anywhere; }
+.try-value sub { font-size: 0.55em; color: var(--muted); }
+.facts { display: grid; gap: 0.55rem; margin: 0; }
+.facts div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0.75rem; }
+.facts dt { color: var(--muted); font-size: 0.9rem; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+footer { color: var(--muted); font-size: 0.92rem; }
+
+@media (max-width: 760px) {
+  .ba, .sc-grid, .ex { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .split2 { grid-template-columns: minmax(0, 1fr); }
+  .facts div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+
+<svg class="defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <marker id="ah-pre" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 L9 5 L0 9 z" style="fill: var(--pre)"/></marker>
+    <marker id="ah-rep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 L9 5 L0 9 z" style="fill: var(--rep)"/></marker>
+    <marker id="ah-mute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 L9 5 L0 9 z" style="fill: var(--muted)"/></marker>
+  </defs>
+</svg>
+
+<main>
+  <header class="hero">
+    <div class="col">
+      <p class="eyebrow">com.evanjbowling/base · branch lazy-expansion</p>
+      <h1>Every fraction is a tail, then a loop</h1>
+      <p class="lede">Write a fraction in any base and its digits follow one pattern. First come a few digits that never return, then a block that repeats forever. The new <code>to-base</code> hands you those pieces directly, as lazy seqs of digits.</p>
+    </div>
+    <figure class="anatomy col">
+      <div class="anat-row" role="img" aria-label="1/28 in base 10 is 0 point 0 3, then 5 7 1 4 2 8 repeating forever">
+        <div class="part p-int"><span class="ds">0</span><span class="pl">integer</span></div>
+        <div class="pt">.</div>
+        <div class="part p-pre"><span class="ds">03</span><span class="pl">prefix</span></div>
+        <div class="part p-rep"><span class="ds">571428</span><span class="pl">repetend</span></div>
+        <div class="part p-rep ghost"><span class="ds">571428</span><span class="pl">again</span></div>
+        <div class="part p-rep ghost2"><span class="ds">57…</span><span class="pl">forever</span></div>
+      </div>
+      <pre><code>(b/to-base 1/28 10)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">(0 3)</span> <span class="c-rep">(5 7 1 4 2 8)</span>]</code></pre>
+      <figcaption>1/28 in base 10. These colors mean the same thing everywhere on this page: amber is the prefix and teal is the repetend.</figcaption>
+    </figure>
+    <nav class="col toc" aria-label="On this page">
+      <a href="#api">The API</a>
+      <a href="#idea">The idea</a>
+      <a href="#examples">Four examples</a>
+      <a href="#shortcuts">Two shortcuts</a>
+      <a href="#why">Why it works</a>
+      <a href="#payoff">What you get</a>
+      <a href="#try">Try one</a>
+    </nav>
+  </header>
+
+  <section id="api">
+    <div class="col">
+      <p class="eyebrow">The API</p>
+      <h2>Same call, a different kind of answer</h2>
+      <p>The old <code>to-base</code> built a string and stopped after 10 digits. The new one returns the exact digits, already split into integer, prefix and repetend.</p>
+    </div>
+    <div class="ba">
+      <article class="ba-card">
+        <p class="ba-tag">Before · master, 0.1.x</p>
+        <pre><code>(b/to-base 22/7 10)
+<span class="cm">;=&gt;</span> "3.1428571428₁₀"</code></pre>
+        <p>A string, cut off after 10 digits. Nothing in it says that 142857 repeats.</p>
+      </article>
+      <article class="ba-card after">
+        <p class="ba-tag">After · lazy-expansion</p>
+        <pre><code>(b/to-base 22/7 10)
+<span class="cm">;=&gt;</span> [<span class="c-int">(3)</span> <span class="c-pre">()</span> <span class="c-rep">(1 4 2 8 5 7)</span>]</code></pre>
+        <p>Three lazy seqs. The prefix is empty, so 22/7 is exactly 3.<span class="ovl c-rep">142857</span>, with the bar marking the digits that repeat forever.</p>
+      </article>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">What</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Return value</th><td class="was">A string such as <code>"3.1428571428₁₀"</code></td><td><code>[integer prefix repetend]</code>, three lazy seqs of digits</td></tr>
+          <tr><th scope="row">Repeating fractions</th><td class="was">Cut after 10 digits (the <code>::max-scale</code> option)</td><td>Exact. The repetend is a finite seq that repeats forever.</td></tr>
+          <tr><th scope="row">Raw digits</th><td class="was"><code>to-base-seq</code> gave <code>[integer fraction]</code>. The fraction seq never ends and never marks where it repeats.</td><td><code>to-base</code> is the digit form. <code>to-base-seq</code> is gone.</td></tr>
+          <tr><th scope="row">Digit type</th><td class="was">BigInt, as in <code>(1N 4N 2N …)</code></td><td><code>long</code>, or BigInt when the base is above <code>Long/MAX_VALUE</code></td></tr>
+          <tr><th scope="row">Back to a number</th><td class="was">Not possible</td><td><code>(b/from-base [[3] [] [1 4 2 8 5 7]] 10)</code> returns <code>22/7</code></td></tr>
+          <tr><th scope="row">Bases</th><td class="was">Strings needed an alphabet. The built-in ones covered bases 2 to 64, so <code>(b/to-base 1/7 1000)</code> threw “No digit mapping”.</td><td>Any integer ≥ 2, including bases above <code>Long/MAX_VALUE</code></td></tr>
+          <tr><th scope="row">Bad input</th><td class="was"><code>(b/to-base -1/4 10)</code> threw <code>StringIndexOutOfBoundsException</code></td><td><code>ex-info</code> “x must be non-negative” with <code>{:x -1/4}</code></td></tr>
+          <tr><th scope="row">Helpers</th><td class="was"><code>to-base2</code> … <code>to-base64url</code>, <code>hex-to-base64url</code>, <code>uuid-to-base64url</code></td><td>Removed. A string renderer can sit on top of <code>to-base</code> later.</td></tr>
+          <tr><th scope="row">Dependencies</th><td class="was"><code>math.numeric-tower</code></td><td>None</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="col">
+      <div class="tip">
+        <p><strong>To convert between two bases</strong>, go through the exact rational. This turns decimal 0.1 into binary.</p>
+        <pre><code>(b/to-base (b/from-base [[0] [1] []] 10) 2)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">(0)</span> <span class="c-rep">(0 0 1 1)</span>]</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="idea">
+    <div class="col">
+      <p class="eyebrow">The idea</p>
+      <h2>Long division only remembers a remainder</h2>
+      <p>To write the next digit of a/d in base b, long division multiplies the current remainder r by b and divides by d.</p>
+      <div class="formula" role="math" aria-label="digit equals floor of b times r divided by d; next r equals b times r mod d">
+        <span>digit = ⌊ b·r ÷ d ⌋</span>
+        <span>next r = b·r mod d</span>
+      </div>
+      <p>So the remainder decides everything that comes after it. There are only d possible remainders, which means one of them has to come back, and from then on the digits repeat. Drawn as a path, the remainders always make the same shape, a tail running into a loop, like the letter ρ.</p>
+      <div class="legend">
+        <span class="chip chip-pre">the tail writes the prefix</span>
+        <span class="chip chip-rep">the loop writes the repetend</span>
+      </div>
+      <p class="note">In the drawings below, a circle holding r means r/d is still left to expand. Each arrow is one step of long division, labeled with the digit it writes.</p>
+    </div>
+  </section>
+
+  <section id="examples">
+    <div class="col">
+      <p class="eyebrow">Four examples</p>
+      <h2>Tail only, loop only, then both</h2>
+      <p>The denominator decides the shape. Its primes that the base shares build the tail. Its other primes build the loop.</p>
+    </div>
+    <div class="examples">
+      <article class="ex">
+        <div class="rho" data-x="1/8" data-b="10"></div>
+        <div class="ex-text">
+          <div class="ex-head">
+            <h3>1/8 in base 10</h3>
+            <div class="ex-chips"><span class="chip chip-pre">3-digit prefix</span><span class="chip chip-none">no repetend</span></div>
+          </div>
+          <pre><code>(b/to-base 1/8 10)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">(1 2 5)</span> <span class="c-rep">()</span>]</code></pre>
+          <p>8 = <span class="fx fx-pre">2</span> × <span class="fx fx-pre">2</span> × <span class="fx fx-pre">2</span>, and 2 divides 10.</p>
+          <p>Each step multiplies by 10, which cancels one 2 from the 8. After three steps the remainder is 0. From there it would only write zeros, so the repetend is empty.</p>
+        </div>
+      </article>
+      <article class="ex">
+        <div class="rho" data-x="1/7" data-b="10"></div>
+        <div class="ex-text">
+          <div class="ex-head">
+            <h3>1/7 in base 10</h3>
+            <div class="ex-chips"><span class="chip chip-none">no prefix</span><span class="chip chip-rep">6-digit repetend</span></div>
+          </div>
+          <pre><code>(b/to-base 1/7 10)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">()</span> <span class="c-rep">(1 4 2 8 5 7)</span>]</code></pre>
+          <p><span class="fx fx-rep">7</span> shares no prime with 10.</p>
+          <p>Nothing cancels, so there is no tail. Multiplying by 10 can be undone mod 7, by multiplying by 5, because 10 × 5 = 50 = 7 × 7 + 1. So every remainder has exactly one remainder before it, and the path has to come back to 1, where it started.</p>
+        </div>
+      </article>
+      <article class="ex">
+        <div class="rho" data-x="1/28" data-b="10"></div>
+        <div class="ex-text">
+          <div class="ex-head">
+            <h3>1/28 in base 10</h3>
+            <div class="ex-chips"><span class="chip chip-pre">2-digit prefix</span><span class="chip chip-rep">6-digit repetend</span></div>
+          </div>
+          <pre><code>(b/to-base 1/28 10)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">(0 3)</span> <span class="c-rep">(5 7 1 4 2 8)</span>]</code></pre>
+          <p>28 = <span class="fx fx-pre">4</span> × <span class="fx fx-rep">7</span>. The 4 shares a prime with 10 and the 7 does not.</p>
+          <p>The 4 takes two steps to cancel, which writes the prefix 03. What's left is 16/28 = 4/7, so the loop is the loop of 1/7, entered at 4. Divide its remainders by 4 to see it: 4, 5, 1, 3, 2, 6. That's why 571428 is 142857 rotated.</p>
+        </div>
+      </article>
+      <article class="ex">
+        <div class="rho" data-x="0.1" data-b="2"></div>
+        <div class="ex-text">
+          <div class="ex-head">
+            <h3>0.1 in base 2</h3>
+            <div class="ex-chips"><span class="chip chip-pre">1-digit prefix</span><span class="chip chip-rep">4-digit repetend</span></div>
+          </div>
+          <pre><code>(b/to-base 0.1 2)
+<span class="cm">;=&gt;</span> [<span class="c-int">(0)</span> <span class="c-pre">(0)</span> <span class="c-rep">(0 0 1 1)</span>]</code></pre>
+          <p>10 = <span class="fx fx-pre">2</span> × <span class="fx fx-rep">5</span>. The 2 cancels in one step. No power of 2 can cancel the 5.</p>
+          <p>So 0.1 in binary is 0.0 0011 0011 0011 … forever. A double keeps 53 bits and has to round it, which is why <code>(+ 0.1 0.2)</code> gives 0.30000000000000004.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="shortcuts">
+    <div class="col">
+      <p class="eyebrow">How the code finds the parts</p>
+      <h2>Two shortcuts replace the search</h2>
+      <p>Brute force runs long division, keeps every remainder it has seen, and waits for one to come back. The test suite's oracle works that way. The new code keeps no list. It answers two questions directly, shown here for 1/28 in base 10.</p>
+    </div>
+    <div class="sc-grid">
+      <article class="sc">
+        <p class="sc-q">1 · How long is the tail?</p>
+        <h3>Count the gcds</h3>
+        <p>Each digit multiplies by the base, which cancels gcd(m, b) from the denominator m. Keep dividing until the gcd is 1, and count the divisions.</p>
+        <div class="strip" role="img" aria-label="28 divided by 2 is 14, divided by 2 is 7, and gcd of 7 and 10 is 1">
+          <span class="fx fx-pre">28</span><span class="op">÷2 →</span><span class="fx fx-pre">14</span><span class="op">÷2 →</span><span class="fx fx-rep">7</span><span class="op">gcd(7, 10) = 1, stop</span>
+        </div>
+        <p>Two divisions make a 2-digit prefix, and the 7 left over makes the loop. It takes only gcds, which stay fast on numbers with thousands of digits, where factoring is hopeless.</p>
+      </article>
+      <article class="sc">
+        <p class="sc-q">2 · Where does the loop end?</p>
+        <h3>Where it started</h3>
+        <p>Once nothing cancels, multiplying by b can be undone, so the loop is a perfect circle. The code jumps straight to the loop's first remainder and stops when it sees that remainder again.</p>
+        <div class="mem">
+          <div class="mem-row">
+            <span class="mem-label">Brute force remembers every remainder</span>
+            <div class="cells"><span class="cell">1</span><span class="cell">10</span><span class="cell hit">16</span><span class="cell">20</span><span class="cell">4</span><span class="cell">12</span><span class="cell">8</span><span class="cell">24</span><span class="cell more">16 again</span></div>
+          </div>
+          <div class="mem-row">
+            <span class="mem-label">to-base remembers one number</span>
+            <div class="cells"><span class="cell keep">start = 4 (mod 7)</span></div>
+          </div>
+        </div>
+      </article>
+    </div>
+    <div class="col">
+      <div class="huge">
+        <p>The difference matters when the loop is long. Take the 31-digit prime</p>
+        <p class="bignum">p = 1000000000000000000000000001783</p>
+        <p>The loop of 1/p has at least 5 × 10<sup>29</sup> steps, far more than any computer can store. <code>to-base</code> starts streaming the repetend right away, and the seq would end exactly when the circle closes.</p>
+        <pre><code>(let [[_ _ repetend] (b/to-base (/ 1 p) 10)]
+  (apply str (take 40 repetend)))
+<span class="cm">;=&gt;</span> "0000000000000000000000000000009999999999"</code></pre>
+        <p class="note">p = 2q + 1 with q prime, so the loop has q or 2q steps. This example is in the test suite.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="col">
+      <p class="eyebrow">Why it works</p>
+      <h2>A geometric series explains the split</h2>
+      <p>A block R of λ digits, repeated forever, is a geometric series with ratio 1/b<sup>λ</sup>.</p>
+      <div class="formula" role="math">
+        <span>0.RRR… = R/b<sup>λ</sup> + R/b<sup>2λ</sup> + R/b<sup>3λ</sup> + … = R / (b<sup>λ</sup> − 1)</span>
+      </div>
+      <p>Put an integer part I and a prefix P of μ digits in front, and every expansion has the form below. It is exactly what <code>from-base</code> computes.</p>
+      <div class="formula" role="math">
+        <span>x = I + ( P + R / (b<sup>λ</sup> − 1) ) / b<sup>μ</sup></span>
+      </div>
+      <p>Check it on 1/28, where P = 03, R = 571428, μ = 2 and λ = 6. Since 571428/999999 = 4/7, the formula gives (3 + 4/7) / 100 = (25/7) / 100 = 1/28.</p>
+      <p>So the denominator is b<sup>μ</sup> × (b<sup>λ</sup> − 1). The first factor contains only the base's primes. The second contains none of them, because a prime dividing both b<sup>λ</sup> and b<sup>λ</sup> − 1 would divide 1. That forces the denominator d to split the same way.</p>
+      <div class="split2">
+        <div class="sp sp-pre"><strong>d₁</strong>, the part of d made of the base's primes, must divide b<sup>μ</sup>. It sets the prefix length μ.</div>
+        <div class="sp sp-rep"><strong>d₂</strong>, everything else in d, must divide b<sup>λ</sup> − 1. It sets the repetend length λ.</div>
+      </div>
+      <p>A fraction ends exactly when d₂ = 1, meaning every prime of the denominator divides the base. 1/8 ends in base 10. 1/3 ends in base 3 and in base 12, but never in base 10.</p>
+    </div>
+    <aside class="col aside" aria-labelledby="gt">
+      <h3 id="gt">Where group theory comes in</h3>
+      <p>The loop length λ is the smallest k with b<sup>k</sup> ≡ 1 (mod d₂). That makes λ the order of b in the group of remainders mod d₂ that have inverses.</p>
+      <ul>
+        <li>The group has φ(d₂) members, and an element's order always divides the group's size (Lagrange's theorem). So for a prime p, the loop of 1/p has a length that divides p − 1. For 1/7 it is 6.</li>
+        <li>Bigger bases group digits. Base 1000 = 10<sup>3</sup> reads three decimal digits at a time, so the loop shrinks to λ / gcd(λ, 3) digits. 1/7 in base 1000 is (142 857), 2 digits instead of 6. A property test checks this law on random fractions and bases.</li>
+        <li>The code never computes λ, because computing it directly needs the prime factors of d₂. The loop simply ends when it gets back to its start.</li>
+      </ul>
+    </aside>
+  </section>
+
+  <section id="payoff">
+    <div class="col">
+      <p class="eyebrow">What you get</p>
+      <h2>Exact, lazy, and fast in any base</h2>
+      <ul class="gets">
+        <li><strong>Exact.</strong> Every rational comes back as integer, prefix and repetend, and <code>from-base</code> turns those back into the same rational.</li>
+        <li><strong>Lazy.</strong> Digits are computed only as you read them, and a digit stream holds one remainder at a time.</li>
+        <li><strong>Any base.</strong> Each digit costs a few big-integer operations, whatever the base. The old integer code tried up to <em>base</em> candidates for every digit.</li>
+      </ul>
+      <div class="table-wrap">
+        <table class="perf">
+          <thead><tr><th scope="col">Task</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">A 39-digit integer in base 10<sup>6</sup></th><td class="was">625 ms</td><td>0.04 ms</td></tr>
+            <tr><th scope="row">A 39-digit integer in base 2<sup>20</sup></th><td class="was">840 ms</td><td>0.07 ms</td></tr>
+            <tr><th scope="row">1/9973, first 20,000 digits</th><td class="was">about 10 ms</td><td>1.7 ms</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Measured on one machine during the refactor.</p>
+      <pre><code>(b/to-base 1/3 (*' 2 (inc' Long/MAX_VALUE)))   <span class="cm">; base 2^64</span>
+<span class="cm">;=&gt;</span> [<span class="c-int">(0N)</span> <span class="c-pre">()</span> <span class="c-rep">(6148914691236517205N)</span>]</code></pre>
+      <p class="note">Still to fix: the prefix length is worked out up front, inside the <code>to-base</code> call. That gets slow for very long prefixes, about a third of a second for 1/2<sup>40000</sup> (review finding 2).</p>
+    </div>
+  </section>
+
+  <section id="try">
+    <div class="col">
+      <p class="eyebrow">Try one</p>
+      <h2>Run the steps yourself</h2>
+      <p>Type a fraction such as 1/28, a decimal such as 0.1, or a whole number, then a base. The page runs the same steps as <code>to-base</code> and draws the remainders.</p>
+    </div>
+    <div class="explorer">
+      <form id="try-form" class="try-controls" autocomplete="off">
+        <label for="try-x">Number<input id="try-x" name="x" value="1/28" spellcheck="false"></label>
+        <label for="try-b">Base<input id="try-b" name="b" value="10" inputmode="numeric"></label>
+      </form>
+      <div class="presets" role="group" aria-label="Examples">
+        <button type="button" data-x="1/3" data-b="3">1/3 in base 3</button>
+        <button type="button" data-x="1/3" data-b="2">1/3 in base 2</button>
+        <button type="button" data-x="1/12" data-b="10">1/12 in base 10</button>
+        <button type="button" data-x="22/7" data-b="10">22/7 in base 10</button>
+        <button type="button" data-x="25.2" data-b="16">25.2 in base 16</button>
+        <button type="button" data-x="1/224" data-b="12">1/224 in base 12</button>
+        <button type="button" data-x="1/7" data-b="1000">1/7 in base 1000</button>
+        <button type="button" data-x="1/97" data-b="10">1/97 in base 10</button>
+      </div>
+      <p id="try-error" class="try-error" role="alert" hidden></p>
+      <div id="try-out" class="try-out" aria-live="polite">
+        <pre><code id="try-call"></code></pre>
+        <p id="try-value" class="try-value"></p>
+        <p id="try-summary"></p>
+        <dl id="try-facts" class="facts"></dl>
+        <div id="try-rho" class="rho"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="col">
+    <p>Where to look: <code>src/com/evanjbowling/base.clj</code> holds the API, and <code>src/com/evanjbowling/base/convert.clj</code> holds the math in <code>split-denominator</code>, <code>repetend-digits</code>, <code>expand</code> and <code>collapse</code>.</p>
+    <p>Every before and after output on this page was run against master and the lazy-expansion branch on December 20, 2026.</p>
+  </footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  // CORE START
+  const LONG_MAX = 9223372036854775807n;
+  const CAP = 4096;
+
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a;
+  }
+
+  // "1/28", "0.1", "25.2" or "7" as [numerator denominator] in lowest terms
+  function parseX(text) {
+    const t = text.trim().replace(/_/g, '');
+    let m, n, d;
+    if ((m = /^(\d+)\s*\/\s*(\d+)$/.exec(t))) { n = BigInt(m[1]); d = BigInt(m[2]); }
+    else if ((m = /^(\d*)\.(\d+)$/.exec(t))) { n = BigInt((m[1] || '0') + m[2]); d = 10n ** BigInt(m[2].length); }
+    else if ((m = /^(\d+)\.?$/.exec(t))) { n = BigInt(m[1]); d = 1n; }
+    else return null;
+    if (d === 0n) return null;
+    const g = gcd(n, d);
+    return [n / g, d / g];
+  }
+
+  function integerDigits(q, b) {
+    if (q === 0n) return [0n];
+    const ds = [];
+    for (; q > 0n; q /= b) ds.push(q % b);
+    return ds.reverse();
+  }
+
+  // The steps of com.evanjbowling.base.convert/expand, keeping each remainder for drawing
+  function expand(n, d, b) {
+    const a = n % d;
+    const cancels = [];
+    let m = d;
+    for (let g = gcd(m, b); g !== 1n; g = gcd(m, b)) {
+      if (cancels.length === CAP) return null;
+      cancels.push({ m, g });
+      m /= g;
+    }
+    const mu = cancels.length, d2 = m, d1 = d / d2;
+    const tail = [];
+    let r = a;
+    for (let i = 0; i < mu; i++) {
+      const x = r * b;
+      tail.push({ r, digit: x / d });
+      r = x % d;
+    }
+    // the remainder after the prefix is a multiple of d1, so the loop is s/d2
+    const s = r / d1;
+    const loop = [];
+    let t = s;
+    if (s !== 0n) {
+      do {
+        const x = t * b;
+        loop.push({ r: t * d1, digit: x / d2 });
+        t = x % d2;
+      } while (t !== s && loop.length < CAP);
+    }
+    return { n, d, b, a, d1, d2, s, cancels, tail, loop, closed: t === s, integer: integerDigits(n / d, b) };
+  }
+  // CORE END
+
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const clip = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
+  const f1 = (v) => String(Math.round(v * 10) / 10);
+  const digitText = (v, b) => (b > LONG_MAX ? v + 'N' : String(v));
+  const plural = (k, word) => `${k.toLocaleString()} ${word}${k === 1 ? '' : 's'}`;
+
+  function seqHTML(ds, b, cls, open) {
+    const shown = ds.slice(0, 24).map((v) => digitText(v, b));
+    if (ds.length > 24 || open) shown.push('…');
+    return `<span class="${cls}">(${shown.join(' ')})</span>`;
+  }
+
+  function callHTML(xText, ex) {
+    return `(b/to-base ${esc(xText)} ${esc(ex.b)})\n<span class="cm">;=&gt;</span> [` +
+      seqHTML(ex.integer, ex.b, 'c-int') + ' ' +
+      seqHTML(ex.tail.map((s) => s.digit), ex.b, 'c-pre') + ' ' +
+      seqHTML(ex.loop.map((s) => s.digit), ex.b, 'c-rep', !ex.closed) + ']';
+  }
+
+  function joinDigits(ds, b, lim) {
+    const s = ds.slice(0, lim).map(String).join(b <= 10n ? '' : ' ');
+    return ds.length > lim ? s + '…' : s;
+  }
+
+  function valueHTML(ex) {
+    const LIM = 36;
+    let html = `<span class="c-int">${esc(joinDigits(ex.integer, ex.b, LIM))}</span>`;
+    if (ex.tail.length || ex.loop.length) {
+      html += '.';
+      if (ex.tail.length) html += `<span class="c-pre">${esc(joinDigits(ex.tail.map((s) => s.digit), ex.b, LIM))}</span>`;
+      if (ex.tail.length && ex.loop.length && ex.b > 10n) html += ' ';
+      if (ex.loop.length) html += `<span class="c-rep ovl">${esc(joinDigits(ex.loop.map((s) => s.digit), ex.b, LIM))}</span>`;
+    }
+    return html + `<sub>${esc(ex.b)}</sub>`;
+  }
+
+  function summaryText(ex) {
+    const mu = ex.tail.length, lam = ex.loop.length;
+    if (ex.a === 0n) return 'A whole number has no fraction digits, so the prefix and the repetend are empty.';
+    const lamText = ex.closed ? plural(lam, 'digit') : `more than ${CAP.toLocaleString()} digits`;
+    if (ex.d2 === 1n) return `Every prime of ${ex.d} divides ${ex.b}, so the division ends after ${plural(mu, 'step')} and there is no loop.`;
+    if (ex.d1 === 1n) return `${ex.d} shares no prime with ${ex.b}, so there is no tail. The loop starts right away and has ${lamText}.`;
+    return `${ex.d1} shares primes with ${ex.b} and takes ${plural(mu, 'step')} to cancel, which gives the prefix. ${ex.d2} shares none and makes a loop of ${lamText}.`;
+  }
+
+  function factsHTML(ex) {
+    if (ex.a === 0n) return '';
+    const chain = [`<span class="fx">${esc(ex.d)}</span>`];
+    ex.cancels.slice(0, 6).forEach((c) => {
+      chain.push(`<span class="op">÷${esc(c.g)} →</span>`, `<span class="fx">${esc(c.m / c.g)}</span>`);
+    });
+    chain.push(ex.cancels.length > 6
+      ? `<span class="op">… ${plural(ex.cancels.length, 'division')} in all</span>`
+      : '<span class="op">gcd = 1, stop</span>');
+    const row = (dt, dd) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`;
+    return row('Denominator', `${esc(ex.d)} = <span class="fx fx-pre">${esc(ex.d1)}</span> × <span class="fx fx-rep">${esc(ex.d2)}</span>`) +
+      row('Cancel with gcds', `<span class="strip">${chain.join('')}</span>`) +
+      row('Loop starts at', ex.loop.length ? `${esc(ex.s)} (mod ${esc(ex.d2)})` : 'no loop');
+  }
+
+  function describe(ex, xText) {
+    const list = (steps) => steps.slice(0, 20).map((s) => String(s.r)).join(', ') + (steps.length > 20 ? ', …' : '');
+    const parts = [];
+    if (ex.tail.length) parts.push(`a tail of ${list(ex.tail)}`);
+    parts.push(ex.loop.length ? `a loop of ${list(ex.loop)} that returns to ${ex.loop[0].r}` : 'remainder 0, where the division ends');
+    return `Remainders of ${xText} in base ${ex.b}: ${parts.join(', then ')}.`;
+  }
+
+  // Draw the remainders as a tail running into a loop (a ρ)
+  function rhoSVG(ex, label) {
+    const NR = 19, TS = 92, X0 = 64, PAD = 36;
+    const mu = ex.tail.length, lam = ex.loop.length;
+    const tailIdx = mu <= 7 ? [...Array(mu).keys()] : [0, 1, 2, 3, 4, 'gap', mu - 1];
+    const hasLoop = lam > 0;
+    const full = ex.closed && lam <= 16;
+    const slots = full ? lam : 16;
+    const shown = full ? lam : 15;
+    const R = hasLoop ? Math.max(62, (slots * 80) / (2 * Math.PI)) : 0;
+    const entryX = X0 + tailIdx.length * TS;
+    const cy = hasLoop ? R + PAD : NR + PAD;
+    const cx = entryX + R;
+    const W = Math.ceil(hasLoop ? cx + R + PAD + 24 : entryX + NR + 28);
+    const H = Math.ceil(hasLoop ? 2 * (R + PAD) : 2 * (NR + PAD));
+    const edges = [], nodes = [], labels = [];
+
+    const node = (x, y, r, kind, extra = '') => {
+      const s = clip(String(r), 6);
+      const fs = s.length <= 2 ? 14 : s.length === 3 ? 12.5 : s.length === 4 ? 11 : 9.5;
+      nodes.push(`<g class="nd nd-${kind}${extra}"><title>remainder ${esc(r)}</title><circle cx="${f1(x)}" cy="${f1(y)}" r="${NR}"/><text x="${f1(x)}" y="${f1(y)}" dy="0.36em" font-size="${fs}">${esc(s)}</text></g>`);
+    };
+    const text = (x, y, s, cls, anchor = 'middle', title = '') =>
+      labels.push(`<text class="${cls}" x="${f1(x)}" y="${f1(y)}" dy="0.36em" text-anchor="${anchor}">${title ? `<title>${esc(title)}</title>` : ''}${esc(s)}</text>`);
+    const hline = (x1, x2, kind, dashed) =>
+      edges.push(`<path class="e e-${kind}" d="M${f1(x1)} ${f1(cy)} H${f1(x2)}" marker-end="url(#ah-${kind})"${dashed ? ' stroke-dasharray="3 5"' : ''}/>`);
+    const digitLabel = (x, y, v, kind, anchor) => {
+      const whole = digitText(v, ex.b);
+      text(x, y, clip(whole, 8), `dg dg-${kind}`, anchor, whole.length > 8 ? `digit ${whole}` : '');
+    };
+
+    // where long division starts
+    text(X0 - NR - 18, cy - 13, 'start', 'cap');
+    hline(X0 - NR - 34, X0 - NR - 4, 'mute');
+
+    tailIdx.forEach((slot, i) => {
+      const x = X0 + i * TS, next = x + TS;
+      if (slot === 'gap') {
+        hline(x - TS + NR + 2, next - NR - 4, 'mute', true);
+        text(x, cy - 13, `+${(mu - 6).toLocaleString()} more`, 'cap');
+        return;
+      }
+      node(x, cy, ex.tail[slot].r, 'pre');
+      if (tailIdx[i + 1] === 'gap') return;
+      hline(x + NR + 2, next - NR - 4, 'pre');
+      digitLabel((x + next) / 2, cy - 13, ex.tail[slot].digit, 'pre', 'middle');
+    });
+
+    if (!hasLoop) {
+      node(entryX, cy, 0, 'end');
+      text(entryX, cy + NR + 14, 'ends', 'cap');
+    } else {
+      const th = (k) => Math.PI + (k * 2 * Math.PI) / slots;
+      const at = (a, rad) => [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+      const arc = (a1, a2, kind, dashed) => {
+        const s = a1 + (NR + 2) / R, e = a2 - (NR + 4) / R;
+        const [x1, y1] = at(s, R), [x2, y2] = at(e, R);
+        edges.push(`<path class="e e-${kind}" d="M${f1(x1)} ${f1(y1)} A${f1(R)} ${f1(R)} 0 ${e - s > Math.PI ? 1 : 0} 1 ${f1(x2)} ${f1(y2)}" marker-end="url(#ah-${kind})"${dashed ? ' stroke-dasharray="3 5"' : ''}/>`);
+      };
+      const outside = (a) => {
+        const [x, y] = at(a, R + 17);
+        const c = Math.cos(a);
+        return [x, y, c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle'];
+      };
+      for (let k = 0; k < shown; k++) {
+        const [x, y] = at(th(k), R);
+        node(x, y, ex.loop[k].r, 'rep', k === 0 ? ' entry' : '');
+        if (k < shown - 1 || full) {
+          arc(th(k), th(k + 1), 'rep');
+          const [lx, ly, anchor] = outside((th(k) + th(k + 1)) / 2);
+          digitLabel(lx, ly, ex.loop[k].digit, 'rep', anchor);
+        } else {
+          // the hidden rest of a long loop
+          arc(th(k), th(slots), 'mute', true);
+          const [lx, ly, anchor] = outside((th(k) + th(slots)) / 2);
+          text(lx, ly, ex.closed ? `+${(lam - shown).toLocaleString()} more` : `over ${CAP.toLocaleString()} in all`, 'cap', anchor);
+        }
+      }
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="min-width:${Math.round(W * 0.6)}px" role="img" aria-label="${esc(label)}">${edges.join('')}${nodes.join('')}${labels.join('')}</svg>`;
+  }
+
+  // the four drawn examples
+  document.querySelectorAll('.rho[data-x]').forEach((el) => {
+    const [n, d] = parseX(el.dataset.x);
+    const ex = expand(n, d, BigInt(el.dataset.b));
+    el.innerHTML = rhoSVG(ex, describe(ex, el.dataset.x));
+  });
+
+  // the explorer
+  const xIn = document.getElementById('try-x');
+  const bIn = document.getElementById('try-b');
+  const errEl = document.getElementById('try-error');
+  const outEl = document.getElementById('try-out');
+  const presets = [...document.querySelectorAll('.presets button')];
+
+  function fail(msg) {
+    errEl.textContent = msg;
+    errEl.hidden = false;
+    outEl.hidden = true;
+  }
+
+  function run() {
+    const xText = xIn.value.trim();
+    const bText = bIn.value.trim();
+    presets.forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.x === xText && p.dataset.b === bText)));
+    if (xText.startsWith('-')) return fail('to-base rejects negative numbers. It throws ex-info "x must be non-negative".');
+    if (xText.length > 64) return fail('Keep the number under 64 characters.');
+    const parsed = parseX(xText);
+    if (!parsed) return fail('Enter a fraction such as 1/28, a decimal such as 0.1, or a whole number. The denominator can’t be 0.');
+    if (!/^\d{1,40}$/.test(bText) || BigInt(bText) < 2n) return fail('The base must be a whole number of at least 2. to-base throws "base must be an integer >= 2" otherwise.');
+    const ex = expand(parsed[0], parsed[1], BigInt(bText));
+    if (!ex) return fail(`The prefix is longer than ${CAP.toLocaleString()} digits, too long to draw here.`);
+    errEl.hidden = true;
+    outEl.hidden = false;
+    const shownX = xText.startsWith('.') ? '0' + xText : xText.replace(/\.$/, '');
+    document.getElementById('try-call').innerHTML = callHTML(shownX, ex);
+    document.getElementById('try-value').innerHTML = valueHTML(ex);
+    document.getElementById('try-summary').textContent = summaryText(ex);
+    document.getElementById('try-facts').innerHTML = factsHTML(ex);
+    document.getElementById('try-rho').innerHTML = ex.a === 0n ? '' : rhoSVG(ex, describe(ex, shownX));
+  }
+
+  xIn.addEventListener('input', run);
+  bIn.addEventListener('input', run);
+  document.getElementById('try-form').addEventListener('submit', (e) => { e.preventDefault(); run(); });
+  presets.forEach((p) => p.addEventListener('click', () => { xIn.value = p.dataset.x; bIn.value = p.dataset.b; run(); }));
+  run();
+})();
+</script>
