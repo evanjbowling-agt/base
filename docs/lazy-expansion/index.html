@@ -218,7 +218,6 @@ td.was { color: var(--muted); }
 .sp { border-radius: 12px; padding: 0.85rem 1rem; }
 .sp-pre { background: var(--pre-tint); }
 .sp-rep { background: var(--rep-tint); }
-.sp strong { font-family: var(--font-mono); }
 .sp-pre strong { color: var(--pre); }
 .sp-rep strong { color: var(--rep); }
 .aside { background: var(--sunk); border-radius: 16px; padding: clamp(1rem, 3vw, 1.6rem); }
@@ -355,17 +354,17 @@ footer { color: var(--muted); font-size: 0.92rem; }
     <div class="col">
       <p class="eyebrow">The idea</p>
       <h2>Long division only remembers a remainder</h2>
-      <p>To write the next digit of a/d in base b, long division multiplies the current remainder r by b and divides by d.</p>
-      <div class="formula" role="math" aria-label="digit equals floor of b times r divided by d; next r equals b times r mod d">
-        <span>digit = ⌊ b·r ÷ d ⌋</span>
-        <span>next r = b·r mod d</span>
+      <p>To write the next digit of a fraction, long division multiplies the current remainder by the base and divides by the denominator.</p>
+      <div class="formula">
+        <span>digit = base × remainder ÷ denominator, rounded down</span>
+        <span>next remainder = base × remainder mod denominator</span>
       </div>
-      <p>So the remainder decides everything that comes after it. There are only d possible remainders, which means one of them has to come back, and from then on the digits repeat. Drawn as a path, the remainders always make the same shape, a tail running into a loop, like the letter ρ.</p>
+      <p>So the remainder decides everything that comes after it. A remainder is always smaller than the denominator, so there are only finitely many, which means one of them has to come back, and from then on the digits repeat. Drawn as a path, the remainders always make the same shape, a tail running into a loop, like the letter ρ.</p>
       <div class="legend">
         <span class="chip chip-pre">the tail writes the prefix</span>
         <span class="chip chip-rep">the loop writes the repetend</span>
       </div>
-      <p class="note">In the drawings below, a circle holding r means r/d is still left to expand. Each arrow is one step of long division, labeled with the digit it writes.</p>
+      <p class="note">In the drawings below, each circle holds a remainder. In the drawing of 1/28, the circle holding 16 means 16/28 is still left to expand. Each arrow is one step of long division, labeled with the digit it writes.</p>
     </div>
   </section>
 
@@ -441,7 +440,7 @@ footer { color: var(--muted); font-size: 0.92rem; }
       <article class="sc">
         <p class="sc-q">1 · How long is the tail?</p>
         <h3>Count the gcds</h3>
-        <p>Each digit multiplies by the base, which cancels gcd(m, b) from the denominator m. Keep dividing until the gcd is 1, and count the divisions.</p>
+        <p>Each digit multiplies by the base, which cancels the greatest common divisor gcd(denominator, base) from the denominator. Keep dividing until the gcd is 1, and count the divisions.</p>
         <div class="strip" role="img" aria-label="28 divided by 2 is 14, divided by 2 is 7, and gcd of 7 and 10 is 1">
           <span class="fx fx-pre">28</span><span class="op">÷2 →</span><span class="fx fx-pre">14</span><span class="op">÷2 →</span><span class="fx fx-rep">7</span><span class="op">gcd(7, 10) = 1, stop</span>
         </div>
@@ -450,7 +449,7 @@ footer { color: var(--muted); font-size: 0.92rem; }
       <article class="sc">
         <p class="sc-q">2 · Where does the loop end?</p>
         <h3>Where it started</h3>
-        <p>Once nothing cancels, multiplying by b can be undone, so the loop is a perfect circle. The code jumps straight to the loop's first remainder and stops when it sees that remainder again.</p>
+        <p>Once nothing cancels, multiplying by the base can be undone, so the loop is a perfect circle. The code jumps straight to the loop's first remainder and stops when it sees that remainder again.</p>
         <div class="mem">
           <div class="mem-row">
             <span class="mem-label">Brute force remembers every remainder</span>
@@ -465,13 +464,14 @@ footer { color: var(--muted); font-size: 0.92rem; }
     </div>
     <div class="col">
       <div class="huge">
-        <p>The difference matters when the loop is long. Take the 31-digit prime</p>
-        <p class="bignum">p = 1000000000000000000000000001783</p>
-        <p>The loop of 1/p has at least 5 × 10<sup>29</sup> steps, far more than any computer can store. <code>to-base</code> starts streaming the repetend right away, and the seq would end exactly when the circle closes.</p>
-        <pre><code>(let [[_ _ repetend] (b/to-base (/ 1 p) 10)]
+        <p>The difference matters when the loop is long. Take this 31-digit prime.</p>
+        <p class="bignum">1000000000000000000000000001783</p>
+        <p>Dividing 1 by it gives a loop of at least 5 × 10<sup>29</sup> steps, far more than any computer can store. <code>to-base</code> starts streaming the repetend right away, and the seq would end exactly when the circle closes.</p>
+        <pre><code>(let [prime 1000000000000000000000000001783N
+      [_ _ repetend] (b/to-base (/ 1 prime) 10)]
   (apply str (take 40 repetend)))
 <span class="cm">;=&gt;</span> "0000000000000000000000000000009999999999"</code></pre>
-        <p class="note">p = 2q + 1 with q prime, so the loop has q or 2q steps. This example is in the test suite.</p>
+        <p class="note">The prime is 2 × 500000000000000000000000000891 + 1, and 500000000000000000000000000891 is prime too, so the loop has either that many steps or twice as many. This example is in the test suite.</p>
       </div>
     </div>
   </section>
@@ -480,29 +480,33 @@ footer { color: var(--muted); font-size: 0.92rem; }
     <div class="col">
       <p class="eyebrow">Why it works</p>
       <h2>A geometric series explains the split</h2>
-      <p>A block R of λ digits, repeated forever, is a geometric series with ratio 1/b<sup>λ</sup>.</p>
-      <div class="formula" role="math">
-        <span>0.RRR… = R/b<sup>λ</sup> + R/b<sup>2λ</sup> + R/b<sup>3λ</sup> + … = R / (b<sup>λ</sup> − 1)</span>
+      <p>A repetend repeated forever is a geometric series. For 1/7, each copy of 142857 is worth a millionth of the copy before it.</p>
+      <div class="formula">
+        <span>0.142857 142857 … = 142857 ÷ 10<sup>6</sup> + 142857 ÷ 10<sup>12</sup> + … = 142857 ÷ (10<sup>6</sup> − 1) = 1/7</span>
       </div>
-      <p>Put an integer part I and a prefix P of μ digits in front, and every expansion has the form below. It is exactly what <code>from-base</code> computes.</p>
-      <div class="formula" role="math">
-        <span>x = I + ( P + R / (b<sup>λ</sup> − 1) ) / b<sup>μ</sup></span>
+      <p>The same sum works for any repetend in any base.</p>
+      <div class="formula">
+        <span>0.repetend repetend … = repetend ÷ (base<sup>repetend length</sup> − 1)</span>
       </div>
-      <p>Check it on 1/28, where P = 03, R = 571428, μ = 2 and λ = 6. Since 571428/999999 = 4/7, the formula gives (3 + 4/7) / 100 = (25/7) / 100 = 1/28.</p>
-      <p>So the denominator is b<sup>μ</sup> × (b<sup>λ</sup> − 1). The first factor contains only the base's primes. The second contains none of them, because a prime dividing both b<sup>λ</sup> and b<sup>λ</sup> − 1 would divide 1. That forces the denominator d to split the same way.</p>
+      <p>Put the integer part and the prefix in front, each read as a number, and every expansion has the form below. It is exactly what <code>from-base</code> computes.</p>
+      <div class="formula">
+        <span>value = integer + ( prefix + repetend ÷ (base<sup>repetend length</sup> − 1) ) ÷ base<sup>prefix length</sup></span>
+      </div>
+      <p>Check it on 1/28. The prefix is 03 and the repetend is 571428, so the prefix length is 2 and the repetend length is 6. Since 571428 ÷ 999999 = 4/7, the formula gives (3 + 4/7) ÷ 100 = (25/7) ÷ 100 = 1/28.</p>
+      <p>So the denominator is base<sup>prefix length</sup> × (base<sup>repetend length</sup> − 1). The first factor contains only the base's primes. The second contains none of them, because it is one less than a power of the base, and two numbers one apart share no prime. That forces the denominator to split into two parts the same way.</p>
       <div class="split2">
-        <div class="sp sp-pre"><strong>d₁</strong>, the part of d made of the base's primes, must divide b<sup>μ</sup>. It sets the prefix length μ.</div>
-        <div class="sp sp-rep"><strong>d₂</strong>, everything else in d, must divide b<sup>λ</sup> − 1. It sets the repetend length λ.</div>
+        <div class="sp sp-pre"><strong>The prefix part</strong> is made of the base's primes. It must divide base<sup>prefix length</sup>, so it sets the prefix length. For 1/28 it is 4.</div>
+        <div class="sp sp-rep"><strong>The repetend part</strong> is everything else. It must divide base<sup>repetend length</sup> − 1, so it sets the repetend length. For 1/28 it is 7.</div>
       </div>
-      <p>A fraction ends exactly when d₂ = 1, meaning every prime of the denominator divides the base. 1/8 ends in base 10. 1/3 ends in base 3 and in base 12, but never in base 10.</p>
+      <p>A fraction ends exactly when the repetend part is 1, meaning every prime of the denominator divides the base. 1/8 ends in base 10. 1/3 ends in base 3 and in base 12, but never in base 10.</p>
     </div>
     <aside class="col aside" aria-labelledby="gt">
       <h3 id="gt">Where group theory comes in</h3>
-      <p>The loop length λ is the smallest k with b<sup>k</sup> ≡ 1 (mod d₂). That makes λ the order of b in the group of remainders mod d₂ that have inverses.</p>
+      <p>Work mod the repetend part, which is 7 for both 1/7 and 1/28. The remainders that have inverses mod 7 form a group under multiplication, and the base is a member. The repetend length is the order of the base in that group, meaning the fewest multiplications by the base that bring a remainder back to itself. For 10 mod 7 that takes 6, since 10<sup>6</sup> = 7 × 142857 + 1.</p>
       <ul>
-        <li>The group has φ(d₂) members, and an element's order always divides the group's size (Lagrange's theorem). So for a prime p, the loop of 1/p has a length that divides p − 1. For 1/7 it is 6.</li>
-        <li>Bigger bases group digits. Base 1000 = 10<sup>3</sup> reads three decimal digits at a time, so the loop shrinks to λ / gcd(λ, 3) digits. 1/7 in base 1000 is (142 857), 2 digits instead of 6. A property test checks this law on random fractions and bases.</li>
-        <li>The code never computes λ, because computing it directly needs the prime factors of d₂. The loop simply ends when it gets back to its start.</li>
+        <li>An element's order always divides the size of its group (Lagrange's theorem), and the group mod a prime has one member fewer than the prime. So for 1 divided by a prime, the repetend length divides the prime minus 1. For 1/7 the group is 1 through 6, and the repetend length 6 divides 6.</li>
+        <li>Bigger bases group digits. Base 1000 = 10<sup>3</sup> reads three decimal digits at a time, so a repetend of 6 decimal digits becomes 6 ÷ gcd(6, 3) = 2 digits, and 1/7 in base 1000 is (142 857). In general, raising the base to a power divides the repetend length by gcd(repetend length, power). A property test checks this law on random fractions and bases.</li>
+        <li>The code never computes the repetend length, because computing it directly needs the prime factors of the repetend part. The loop simply ends when it gets back to its start.</li>
       </ul>
     </aside>
   </section>
@@ -676,9 +680,9 @@ footer { color: var(--muted); font-size: 0.92rem; }
     const mu = ex.tail.length, lam = ex.loop.length;
     if (ex.a === 0n) return 'A whole number has no fraction digits, so the prefix and the repetend are empty.';
     const lamText = ex.closed ? plural(lam, 'digit') : `more than ${CAP.toLocaleString()} digits`;
-    if (ex.d2 === 1n) return `Every prime of ${ex.d} divides ${ex.b}, so the division ends after ${plural(mu, 'step')} and there is no loop.`;
-    if (ex.d1 === 1n) return `${ex.d} shares no prime with ${ex.b}, so there is no tail. The loop starts right away and has ${lamText}.`;
-    return `${ex.d1} shares primes with ${ex.b} and takes ${plural(mu, 'step')} to cancel, which gives the prefix. ${ex.d2} shares none and makes a loop of ${lamText}.`;
+    if (ex.d2 === 1n) return `Every prime of the denominator ${ex.d} divides the base ${ex.b}, so the division ends after ${plural(mu, 'step')} and there is no repetend.`;
+    if (ex.d1 === 1n) return `The denominator ${ex.d} shares no prime with the base ${ex.b}, so there is no prefix. The loop starts right away, and the repetend has ${lamText}.`;
+    return `The prefix part ${ex.d1} shares primes with the base ${ex.b} and takes ${plural(mu, 'step')} to cancel, which gives the prefix. The repetend part ${ex.d2} shares none and makes a repetend of ${lamText}.`;
   }
 
   function factsHTML(ex) {
@@ -691,9 +695,9 @@ footer { color: var(--muted); font-size: 0.92rem; }
       ? `<span class="op">… ${plural(ex.cancels.length, 'division')} in all</span>`
       : '<span class="op">gcd = 1, stop</span>');
     const row = (dt, dd) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`;
-    return row('Denominator', `${esc(ex.d)} = <span class="fx fx-pre">${esc(ex.d1)}</span> × <span class="fx fx-rep">${esc(ex.d2)}</span>`) +
+    return row('Denominator', `${esc(ex.d)} = <span class="fx fx-pre">${esc(ex.d1)}</span> × <span class="fx fx-rep">${esc(ex.d2)}</span> <span class="op">prefix part × repetend part</span>`) +
       row('Cancel with gcds', `<span class="strip">${chain.join('')}</span>`) +
-      row('Loop starts at', ex.loop.length ? `${esc(ex.s)} (mod ${esc(ex.d2)})` : 'no loop');
+      row('Repetend starts at', ex.loop.length ? `remainder ${esc(ex.s)} (mod ${esc(ex.d2)})` : 'no repetend');
   }
 
   function describe(ex, xText) {
